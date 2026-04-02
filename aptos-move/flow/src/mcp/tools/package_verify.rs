@@ -24,7 +24,7 @@ struct MovePackageVerifyParams {
     /// Each entry follows the same format as `filter`: `module_name` or
     /// `module_name::function_name`. Exclusions take precedence over the filter scope.
     exclude: Option<Vec<String>>,
-    /// Solver timeout per verification condition, in seconds. Default: 10. Maximum: 10.
+    /// Solver timeout per verification condition, in seconds. Default: 10. Maximum: 60.
     timeout: Option<usize>,
 }
 
@@ -68,7 +68,7 @@ impl FlowSession {
             let mut data = pkg.lock().unwrap();
 
             // 1. Check for compilation errors.
-            if data.env().has_errors() {
+            if data.has_compilation_errors() {
                 return Ok(CallToolResult::error(vec![Content::text(
                     "package has compilation errors; run move_package_status for details",
                 )]));
@@ -131,6 +131,7 @@ impl FlowSession {
                 rmcp::ErrorData::internal_error(format!("failed to create temp dir: {}", e), None)
             })?;
             let mut options = move_prover::cli::Options::default();
+            aptos_framework::prover::configure_aptos_custom_natives(&mut options);
             options.prover.verify_scope = verification_scope;
             options.prover.verify_exclude = verify_exclude;
             options.backend.vc_timeout = vc_timeout;

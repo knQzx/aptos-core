@@ -56,6 +56,8 @@ pub(crate) struct PackageData {
     path: String,
     args: McpArgs,
     built_with_bytecode: bool,
+    /// Whether the package had compilation errors (set once after build; not updated by prover).
+    compilation_has_errors: bool,
     verified: Option<(VerifiedScope, bool, usize)>,
     /// Pre-rendered diagnostic messages from the last stage that produced them.
     diagnostics: Vec<String>,
@@ -102,6 +104,7 @@ impl PackageData {
             args.experiments.clone(),
             with_bytecode,
         )?;
+        let compilation_has_errors = env.has_errors();
         let diagnostics = render_diagnostics(&env);
         log_diagnostics(&diagnostics, source);
         Ok(Self {
@@ -109,6 +112,7 @@ impl PackageData {
             path: path.to_string_lossy().into_owned(),
             args: args.clone(),
             built_with_bytecode: with_bytecode,
+            compilation_has_errors,
             verified: None,
             diagnostics,
             diagnostics_source: source.to_string(),
@@ -128,6 +132,11 @@ impl PackageData {
     /// Returns true if this model was built with bytecode generation enabled.
     pub(crate) fn built_with_bytecode(&self) -> bool {
         self.built_with_bytecode
+    }
+
+    /// Returns true if the package had compilation errors (not affected by prover runs).
+    pub(crate) fn has_compilation_errors(&self) -> bool {
+        self.compilation_has_errors
     }
 
     /// Rebuild the model with bytecode generation enabled (required by the prover).
@@ -155,6 +164,7 @@ impl PackageData {
             true, // with bytecode for prover
         )?;
         self.built_with_bytecode = true;
+        self.compilation_has_errors = self.env.has_errors();
         self.verified = None;
         self.diagnostics = render_diagnostics(&self.env);
         log_diagnostics(&self.diagnostics, "compiling");
