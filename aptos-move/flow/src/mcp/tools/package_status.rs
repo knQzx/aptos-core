@@ -31,10 +31,17 @@ impl FlowSession {
             .map_err(|_| rmcp::ErrorData::internal_error("package lock poisoned", None))?;
         let has_errors = data.env().has_errors();
         let (messages, source) = data.diagnostics();
-        let content = if messages.is_empty() {
-            "no errors or warnings".to_string()
+        // Only report compilation diagnostics. If the last diagnostics came
+        // from verification or inference, they are not compilation status.
+        let is_compilation = source == "checking" || source == "compiling";
+        let content = if !is_compilation || messages.is_empty() {
+            if has_errors {
+                "package has errors (run move_package_status again after editing)".to_string()
+            } else {
+                "no errors or warnings".to_string()
+            }
         } else {
-            format!("{}\n(from {})", messages.join("\n"), source)
+            messages.join("\n")
         };
         let num_messages = messages.len();
         drop(data);

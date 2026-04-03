@@ -3,16 +3,10 @@
 
 ### Common Pitfalls in AI Generated Spec Expressions
 
-When writing spec expressions — especially loop invariants — these rules are
-**hard constraints** enforced by the compiler. Violating them will cause
-compilation errors and wasted iterations:
+Respect the `old()` usage rules and expression restrictions from the spec
+language reference above — violating them causes compilation errors. Additionally:
 
-- **No `old(expr)` on locals or complex expressions.** In loop invariants,
-  `old(x)` is only allowed when `x` is a simple function parameter name.
-  Use locals directly — they refer to the current iteration's values.
-- **No `*e` or `&e`.** Spec expressions operate on values, not references.
-  Access fields directly (e.g. `v.field`, not `(*v).field`).
-- **Do not forgot space after property** Write`aborts_if [inferred] !exists p` 
+- **Do not forget space after property.** Write `aborts_if [inferred] !exists p` 
   with spaces separating the `[..]` property.
 
 ### Avoiding Duplicate Conditions
@@ -31,10 +25,18 @@ as they are.
 
 ### Marking Inferred Conditions
 
-All specifications conditions introduced during inference must be marked with the 
-`[inferred]` property. For example, if a new loop invariant is added, it must 
-be marked as `invariant [inferred] predicate`. Similarly,
-`aborts_if [inferrred] predicate` and `ensures [inferred] predicate`.
+Every condition you write during inference — whether during loop invariant
+synthesis or simplification — must carry the `[inferred]` property.
+Conditions without
+`[inferred]` are treated as user-written and will not be cleaned up on re-runs.
+
+```
+ensures [inferred] result == x + 1;
+aborts_if [inferred] x + y > MAX_U64;
+invariant [inferred] acc == sum_up_to(i);
+```
+
+Never write a bare `ensures`, `aborts_if`, or `invariant` during inference.
 
 ### Synthesizing Loop Invariants
 

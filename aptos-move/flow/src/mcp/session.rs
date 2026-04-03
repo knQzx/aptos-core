@@ -78,6 +78,11 @@ impl FlowSession {
         &self.args
     }
 
+    /// Configured tool timeout as a `Duration`.
+    pub(crate) fn tool_timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.args.tool_timeout)
+    }
+
     pub(crate) fn temp_dir(&self) -> &Path {
         self.temp_dir.path()
     }

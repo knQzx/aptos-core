@@ -1,6 +1,7 @@
-{% if once(name="verification_workflow") %}
+{% if once(name="verification_ref") %}
 
-{% include "templates/spec_editing_workflow.md" %}
+{% include "templates/spec_editing_ref.md" %}
+{% include "templates/spec_lang_proofs.md" %}
 
 ## Verification 
 
@@ -30,7 +31,7 @@ verifying the rest of the scope:
 - **Exclude module(s):** set `exclude` to `["module_name"]`.
 
 Exclusions take precedence over the `filter` scope — a target that matches both
-`filter` and `exclude` is excluded. This is useful in Phase 2 to skip timed-out
+`filter` and `exclude` is excluded. This is useful in the "Fix logical errors" task to skip timed-out
 functions without modifying source files.
 
 #### Setting timeout
@@ -55,26 +56,49 @@ When the prover reports a counterexample or error:
   Strengthen the invariant to constrain all loop-modified variables.
 - **Timeout ("out of resources")**:
 
-  > **HARD RULE — do NOT delete, comment out, or weaken any `aborts_if` or
-  > `ensures` condition to resolve a timeout.** This includes adding
+  > Do not delete, comment out, or weaken any `aborts_if` or `ensures`
+  > condition to resolve a timeout. This includes adding
   > `pragma aborts_if_is_partial;`, which silently suppresses uncovered abort
   > paths. Every condition is assumed semantically correct; removing one hides
-  > real properties and makes the specification unsound. If you are tempted to
-  > remove a condition because verification is slow, you MUST instead rewrite
-  > it in a semantically equivalent form or add proofs.
+  > real properties and makes the specification unsound. If verification is
+  > slow, rewrite the condition in a semantically equivalent form or add proofs.
 
-  Timeout resolution strategies (all preserve existing conditions):
-  - Add `proof { ... }` ([Proofs and Lemmas]) blocks to the function to guide the
-    solver. 
-  - Add explicit lemmas [Lemmas] to guide the solver and `apply` them in a proof.
-    You MUST not introduce axioms since they are unproven, but lemmas come with
-    a proof.
-  - When you use universal lemma application, always add triggers, as
-    in `forall x: u64 {f(x)} apply lemma_for_f(x)`. 
-  - Restructure expressions while preserving their meaning (e.g. factor out common
-    sub-expressions into `let` bindings, reorder conjuncts).
-  - Document every new helper function or lemma with a `///` doc comment explaining
-    what property it captures and why it is needed.
+  **Timeouts are almost always solvable by decomposing the proof.** The SMT
+  solver times out when it cannot find the proof path on its own. Your job is
+  to break the proof into smaller steps it can handle. Do not give up after
+  one or two attempts — aggressively try different decompositions.
+
+  Timeout resolution strategies (all preserve existing conditions), **in order
+  of priority**:
+
+  1. **Introduce spec helper functions** that capture intermediate properties.
+     Factor complex `ensures` into compositions of simpler helpers. Each
+     helper should express one logical step the solver can verify independently.
+     Try multiple decomposition strategies — if one doesn't help, try a
+     different factoring.
+
+  2. **Add lemmas with proofs** to connect the helpers and guide the solver
+     through multi-step reasoning. A lemma proves a property about a spec
+     helper (e.g. monotonicity, commutativity, induction step) that the solver
+     cannot discover on its own. Apply lemmas in `proof { ... }` blocks
+     attached to the function spec.
+     Do not introduce axioms since they are unproven, but lemmas come
+     with a proof.
+
+  3. **Add `proof { ... }` blocks** ([Proofs and Lemmas]) to functions to
+     explicitly guide the solver with `assert`, `apply`, and `calc` steps.
+
+  4. **Restructure expressions** while preserving their meaning (e.g. factor
+     out common sub-expressions into `let` bindings, reorder conjuncts).
+
+  When you use universal lemma application, always add triggers, as
+  in `forall x: u64 {f(x)} apply lemma_for_f(x)`.
+
+  **Iterate aggressively.** If the first set of helpers and lemmas doesn't
+  resolve the timeout, try a different decomposition. Break helpers into
+  finer-grained steps, add intermediate lemmas, or restructure the proof
+  from a different angle. Exhaust multiple approaches before resorting to
+  `pragma verify_duration_estimate`.
 
   **Avoid non-linear arithmetic in spec helpers.** SMT solvers handle linear
   arithmetic well but struggle with multiplication, division, or modulo between
@@ -101,26 +125,5 @@ When the prover reports a counterexample or error:
   helper functions below the Move function and spec block that introduce them.
   Place lemmas for a helper function directly beneath that helper's
   declaration.
-
-### Verification Workflow
-
-Follow this three-phase approach to resolve verification failures efficiently.
-
-**Phase 1 — Full-scope run.** Run verification for the full requested scope with
-`timeout` set to {{ args.initial_verification_timeout }}. This gives an overview of all failures —
-both logical errors and timeouts. 
-
-**Phase 2** — If they are any logical errors, iterate to fix them using the `exclude` 
-parameter of the verify tool to exclude functions whose verification timed out. Only 
-continue to phase 3 once all non-timeouts cleanly pass.
-
-**Phase 3** — Resolve timeouts one by one calling prover with a **function-level filter** (see above) 
-and apply the timeout resolution strategies described above. As a timeout value,
-{{ args.max_verification_timeout }} must be used. If a function cannot be resolved after
-{{ args.default_verification_attempts }} attempts and the user did not request otherwise, add
-`pragma verify = false;` and keep the specifications so the user can investigate.
-
-**Phase 4** -- Finally run the prover for the full requested scope using as timeout
-{{ args.max_verification_timeout }} to verify success.
 
 {% endif %}
